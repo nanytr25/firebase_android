@@ -45,37 +45,44 @@ fun ForgotPasswordScreen(analytics: AnalyticsManager, auth: AuthManager, navigat
     val scope = rememberCoroutineScope()
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 80.dp),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = "Olvidó su contraseña",
-            style = TextStyle(fontSize = 40.sp, color = Purple40)
+            style = TextStyle(fontSize = 32.sp, color = Purple40)
         )
         Spacer(modifier = Modifier.height(50.dp))
         TextField(
             label = { Text(text = "Correo electrónico") },
             value = email,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            onValueChange = { email = it })
+            onValueChange = { email = it }
+        )
 
         Spacer(modifier = Modifier.height(30.dp))
-        Box(modifier = Modifier.padding(40.dp, 0.dp, 40.dp, 0.dp)) {
+        Box(modifier = Modifier.padding(horizontal = 40.dp)) {
             Button(
                 onClick = {
-                    scope.launch {
-                        when(val res = auth.resetPassword(email)){
-                            is AuthRes.Success -> {
-                                analytics.logButtonClicked(buttonName = "Reset password $email")
-                                Toast.makeText(context, "Correo enviado", Toast.LENGTH_SHORT).show()
-                                navigation.navigate(Routes.Login.route)
-                            }
-                            is AuthRes.Error -> {
-                                analytics.logError(error = "Rest password error $email : ${res.errorMessage}")
-                                Toast.makeText(context, "Error al enviar el correo", Toast.LENGTH_SHORT).show()
+                    if (email.isNotEmpty()) {
+                        scope.launch {
+                            when (val res = auth.resetPassword(email)) {
+                                is AuthRes.Success -> {
+                                    analytics.logButtonClicked(buttonName = "Reset password $email")
+                                    Toast.makeText(context, "Correo enviado", Toast.LENGTH_SHORT).show()
+                                    navigation.popBackStack()
+                                }
+                                is AuthRes.Error -> {
+                                    analytics.logError(error = "Reset password error $email : ${res.errorMessage}")
+                                    Toast.makeText(context, "Error al enviar el correo: ${res.errorMessage}", Toast.LENGTH_SHORT).show()
+                                }
                             }
                         }
+                    } else {
+                        Toast.makeText(context, "Ingrese su correo electrónico", Toast.LENGTH_SHORT).show()
                     }
                 },
                 shape = RoundedCornerShape(50.dp),

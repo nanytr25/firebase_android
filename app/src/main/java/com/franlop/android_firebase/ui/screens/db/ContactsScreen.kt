@@ -1,7 +1,5 @@
 package com.franlop.android_firebase.ui.screens.db
 
-import android.annotation.SuppressLint
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -24,7 +23,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -36,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -47,12 +44,11 @@ import com.franlop.android_firebase.model.Contact
 import com.franlop.android_firebase.utils.AuthManager
 import com.franlop.android_firebase.utils.RealtimeManager
 
-@SuppressLint("UnusedMaterial3ScaffoldPaddingParameter")
 @Composable
 fun ContactsScreen(realtime: RealtimeManager, authManager: AuthManager) {
     var showAddContactDialog by remember { mutableStateOf(false) }
 
-    val contacts by realtime.getContactsFlow().collectAsState(emptyList())
+    val contacts by realtime.getContactsFlow().collectAsState(initial = emptyList())
 
     Scaffold(
         floatingActionButton = {
@@ -63,7 +59,13 @@ fun ContactsScreen(realtime: RealtimeManager, authManager: AuthManager) {
             ) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = "Add Contact")
             }
-
+        }
+    ) { contentPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+        ) {
             if (showAddContactDialog) {
                 AddContactDialog(
                     onContactAdded = { contact ->
@@ -74,28 +76,30 @@ fun ContactsScreen(realtime: RealtimeManager, authManager: AuthManager) {
                     authManager = authManager,
                 )
             }
-        }
-    ) { _  ->
-        if(!contacts.isNullOrEmpty()) {
-            LazyColumn {
-                contacts.forEach { contact ->
-                    item {
+
+            if (contacts.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(contacts, key = { it.key ?: it.hashCode() }) { contact ->
                         ContactItem(contact = contact, realtime = realtime)
                     }
                 }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Icon(imageVector = Icons.Default.Person, contentDescription = null, modifier = Modifier.size(100.dp))
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(text = "No se encontraron \nContactos",
-                    fontSize = 18.sp, fontWeight = FontWeight.Thin, textAlign = TextAlign.Center)
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(imageVector = Icons.Default.Person, contentDescription = null, modifier = Modifier.size(100.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text(
+                        text = "No se encontraron \nContactos",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Thin,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
     }
@@ -106,7 +110,7 @@ fun ContactItem(contact: Contact, realtime: RealtimeManager) {
     var showDeleteContactDialog by remember { mutableStateOf(false) }
 
     val onDeleteContactConfirmed: () -> Unit = {
-        realtime.deleteContact(contact.key ?: "")
+        contact.key?.let { realtime.deleteContact(it) }
     }
 
     if (showDeleteContactDialog) {
@@ -123,9 +127,9 @@ fun ContactItem(contact: Contact, realtime: RealtimeManager) {
 
     Card(
         modifier = Modifier
-            .padding(start = 15.dp, end = 15.dp, top = 15.dp, bottom = 0.dp)
-            .fillMaxWidth())
-    {
+            .padding(horizontal = 15.dp, vertical = 8.dp)
+            .fillMaxWidth()
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
@@ -139,21 +143,24 @@ fun ContactItem(contact: Contact, realtime: RealtimeManager) {
                     fontWeight = FontWeight.Bold,
                     fontSize = 20.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
+                    overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = contact.phoneNumber,
                     fontWeight = FontWeight.Medium,
                     fontSize = 15.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
+                    overflow = TextOverflow.Ellipsis
+                )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text =   contact.email,
+                    text = contact.email,
                     fontWeight = FontWeight.Thin,
                     fontSize = 12.sp,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis)
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Row(
                 modifier = Modifier.weight(1f),
@@ -176,24 +183,21 @@ fun AddContactDialog(onContactAdded: (Contact) -> Unit, onDialogDismissed: () ->
     var name by remember { mutableStateOf("") }
     var phoneNumber by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
-    var uid = authManager.getCurrentUser()?.uid
 
     AlertDialog(
-        onDismissRequest = {},
+        onDismissRequest = onDialogDismissed,
         title = { Text(text = "Agregar Contacto") },
         confirmButton = {
             Button(
                 onClick = {
+                    val uid = authManager.getCurrentUser()?.uid.orEmpty()
                     val newContact = Contact(
                         name = name,
                         phoneNumber = phoneNumber,
                         email = email,
-                        uid = uid.toString()
+                        uid = uid
                     )
                     onContactAdded(newContact)
-                    name = ""
-                    phoneNumber = ""
-                    email = ""
                 }
             ) {
                 Text(text = "Agregar")

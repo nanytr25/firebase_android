@@ -3,11 +3,12 @@ package com.franlop.android_firebase.utils
 import android.content.Context
 import android.os.Bundle
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import com.google.firebase.analytics.FirebaseAnalytics
 
 class AnalyticsManager(context: Context) {
     private val firebaseAnalytics: FirebaseAnalytics by lazy { FirebaseAnalytics.getInstance(context) }
+
     private fun logEvent(eventName: String, params: Bundle) {
         firebaseAnalytics.logEvent(eventName, params)
     }
@@ -21,14 +22,12 @@ class AnalyticsManager(context: Context) {
 
     @Composable
     fun logScreenView(screenName: String) {
-        DisposableEffect(Unit) {
-            onDispose {
-                val params = Bundle().apply {
-                    putString(FirebaseAnalytics.Param.SCREEN_NAME, screenName)
-                    putString(FirebaseAnalytics.Param.SCREEN_CLASS, screenName)
-                }
-                logEvent(FirebaseAnalytics.Event.SCREEN_VIEW, params)
+        LaunchedEffect(screenName) {
+            val params = Bundle().apply {
+                putString(FirebaseAnalytics.Param.SCREEN_NAME, screenName)
+                putString(FirebaseAnalytics.Param.SCREEN_CLASS, screenName)
             }
+            logEvent(FirebaseAnalytics.Event.SCREEN_VIEW, params)
         }
     }
 

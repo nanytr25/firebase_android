@@ -13,12 +13,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.ExitToApp
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -52,10 +53,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import com.franlop.android_firebase.utils.FireStoreManager
 import com.franlop.android_firebase.R
 import com.franlop.android_firebase.ui.navigation.Routes
 import com.franlop.android_firebase.ui.screens.db.ContactsScreen
-
 import com.franlop.android_firebase.ui.screens.db.NotesScreen
 import com.franlop.android_firebase.utils.AnalyticsManager
 import com.franlop.android_firebase.utils.AuthManager
@@ -65,7 +66,7 @@ import com.franlop.android_firebase.utils.RealtimeManager
 @Composable
 fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavController) {
     analytics.logScreenView(screenName = Routes.Home.route)
-    val navController = rememberNavController()
+    val bottomNavController = rememberNavController()
 
     val user = auth.getCurrentUser()
 
@@ -82,7 +83,7 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
         }
     }
 
-    Scaffold (
+    Scaffold(
         topBar = {
             TopAppBar(
                 title = {
@@ -90,14 +91,14 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if(user?.photoUrl != null) {
+                        if (user?.photoUrl != null) {
                             AsyncImage(
                                 model = ImageRequest.Builder(LocalContext.current)
                                     .data(user.photoUrl)
                                     .crossfade(true)
                                     .build(),
                                 contentDescription = "Imagen",
-                                placeholder = painterResource(id=R.drawable.profile),
+                                placeholder = painterResource(id = R.drawable.profile),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .clip(CircleShape)
@@ -116,16 +117,17 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = if(!user?.displayName.isNullOrEmpty()) "Hola ${user.displayName}" else  "Bienvenidx",
+                                text = if (!user?.displayName.isNullOrEmpty()) "Hola ${user.displayName}" else "Bienvenidx",
                                 fontSize = 20.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if(!user?.email.isNullOrEmpty()) "${user.email}" else "Anónimo",
+                                text = if (!user?.email.isNullOrEmpty()) user.email!! else "Anónimo",
                                 fontSize = 12.sp,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 },
@@ -136,15 +138,15 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                             showDialog = true
                         }
                     ) {
-                        Icon(Icons.Outlined.ExitToApp, contentDescription = "Cerrar sesión")
+                        Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = "Cerrar sesión")
                     }
                 }
             )
         },
         bottomBar = {
-            BottomBar(navController = navController)
+            BottomBar(navController = bottomNavController)
         }
-    ){ contentPadding ->
+    ) { contentPadding ->
         Box(modifier = Modifier.padding(contentPadding)) {
             if (showDialog) {
                 LogoutDialog(onConfirmLogout = {
@@ -152,7 +154,7 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                     showDialog = false
                 }, onDismiss = { showDialog = false })
             }
-            BottomNavGraph(navController = navController, context = context, authManager = auth)
+            BottomNavGraph(navController = bottomNavController, context = context, authManager = auth)
         }
     }
 }
@@ -189,10 +191,10 @@ fun BottomBar(navController: NavHostController) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     NavigationBar {
-        screens.forEach { screens ->
+        screens.forEach { screen ->
             if (currentDestination != null) {
                 AddItem(
-                    screens = screens,
+                    screen = screen,
                     currentDestination = currentDestination,
                     navController = navController
                 )
@@ -202,17 +204,20 @@ fun BottomBar(navController: NavHostController) {
 }
 
 @Composable
-fun RowScope.AddItem(screens: BottomNavScreen, currentDestination: NavDestination, navController: NavHostController) {
+fun RowScope.AddItem(screen: BottomNavScreen, currentDestination: NavDestination, navController: NavHostController) {
     NavigationBarItem(
-        label = { Text(text = screens.title) },
-        icon = { Icon(imageVector = screens.icon, contentDescription = "Icons") },
-        selected = currentDestination.hierarchy?.any {
-            it.route == screens.route
-        } == true,
+        label = { Text(text = screen.title) },
+        icon = { Icon(imageVector = screen.icon, contentDescription = screen.title) },
+        selected = currentDestination.hierarchy.any {
+            it.route == screen.route
+        },
         onClick = {
-            navController.navigate(screens.route) {
-                popUpTo(navController.graph.id)
+            navController.navigate(screen.route) {
+                popUpTo(navController.graph.findStartDestination().id) {
+                    saveState = true
+                }
                 launchSingleTop = true
+                restoreState = true
             }
         }
     )
@@ -220,13 +225,14 @@ fun RowScope.AddItem(screens: BottomNavScreen, currentDestination: NavDestinatio
 
 @Composable
 fun BottomNavGraph(navController: NavHostController, context: Context, authManager: AuthManager) {
-    val realtime = RealtimeManager(context)
+    val realtime = remember(context) { RealtimeManager(context) }
+    val fireStoreManager = remember(context) { FireStoreManager(context) }
     NavHost(navController = navController, startDestination = BottomNavScreen.Contact.route) {
         composable(route = BottomNavScreen.Contact.route) {
             ContactsScreen(realtime = realtime, authManager = authManager)
         }
         composable(route = BottomNavScreen.Note.route) {
-            NotesScreen()
+            NotesScreen(fireStoreManager = fireStoreManager)
         }
     }
 }
@@ -240,6 +246,6 @@ sealed class BottomNavScreen(val route: String, val title: String, val icon: Ima
     object Note : BottomNavScreen(
         route = "notes",
         title = "Notas",
-        icon = Icons.Default.List
+        icon = Icons.AutoMirrored.Filled.List
     )
 }

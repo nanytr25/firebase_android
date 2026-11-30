@@ -23,30 +23,34 @@ class RealtimeManager(context: Context) {
     }
 
     fun deleteContact(contactId: String) {
-        databaseReference.child(contactId).removeValue()
+        if (contactId.isNotEmpty()) {
+            databaseReference.child(contactId).removeValue()
+        }
     }
 
     fun updateContact(contactId: String, updatedContact: Contact) {
-        databaseReference.child(contactId).setValue(updatedContact)
+        if (contactId.isNotEmpty()) {
+            databaseReference.child(contactId).setValue(updatedContact)
+        }
     }
 
     fun getContactsFlow(): Flow<List<Contact>> {
         val idFilter = authManager.getCurrentUser()?.uid
-        val flow = callbackFlow {
-            val listener = databaseReference.addValueEventListener(object: ValueEventListener {
+        return callbackFlow {
+            val listener = databaseReference.addValueEventListener(object : ValueEventListener {
                 override fun onDataChange(snapshot: DataSnapshot) {
-                    val contacts = snapshot.children.mapNotNull { snapshot ->
-                        val contact = snapshot.getValue(Contact::class.java)
-                        snapshot.key?.let { contact?.copy(key = it) }
+                    val contacts = snapshot.children.mapNotNull { childSnapshot ->
+                        val contact = childSnapshot.getValue(Contact::class.java)
+                        childSnapshot.key?.let { contact?.copy(key = it) }
                     }
-                    trySend(contacts.filter { it.uid == idFilter  })
+                    trySend(contacts.filter { it.uid == idFilter })
                 }
+
                 override fun onCancelled(error: DatabaseError) {
                     close(error.toException())
                 }
             })
             awaitClose { databaseReference.removeEventListener(listener) }
         }
-        return flow
     }
 }

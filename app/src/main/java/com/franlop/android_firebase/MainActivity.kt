@@ -12,8 +12,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
-            AndroidFirebaseTheme() {
-                Navigation(this)
+            AndroidFirebaseTheme {
+                Navigation()
             }
         }
     }

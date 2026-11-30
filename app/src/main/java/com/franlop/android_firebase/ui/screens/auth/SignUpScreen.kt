@@ -2,6 +2,7 @@ package com.franlop.android_firebase.ui.screens.auth
 
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
@@ -39,7 +38,6 @@ import com.franlop.android_firebase.ui.theme.Purple40
 import com.franlop.android_firebase.utils.AnalyticsManager
 import com.franlop.android_firebase.utils.AuthManager
 import com.franlop.android_firebase.utils.AuthRes
-import com.google.firebase.analytics.FirebaseAnalytics
 import kotlinx.coroutines.launch
 
 @Composable
@@ -66,7 +64,8 @@ fun SignUpScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: Nav
             label = { Text(text = "Correo electrónico") },
             value = email,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            onValueChange = { email = it })
+            onValueChange = { email = it }
+        )
 
         Spacer(modifier = Modifier.height(20.dp))
         TextField(
@@ -74,10 +73,11 @@ fun SignUpScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: Nav
             value = password,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            onValueChange = { password = it })
+            onValueChange = { password = it }
+        )
 
         Spacer(modifier = Modifier.height(30.dp))
-        Box(modifier = Modifier.padding(40.dp, 0.dp, 40.dp, 0.dp)) {
+        Box(modifier = Modifier.padding(horizontal = 40.dp)) {
             Button(
                 onClick = {
                     scope.launch {
@@ -94,9 +94,9 @@ fun SignUpScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: Nav
         }
 
         Spacer(modifier = Modifier.height(40.dp))
-        ClickableText(
-            text = AnnotatedString("¿Ya tienes cuenta? Inicia sesión"),
-            onClick = {
+        Text(
+            text = "¿Ya tienes cuenta? Inicia sesión",
+            modifier = Modifier.clickable {
                 navigation.popBackStack()
             },
             style = TextStyle(
@@ -110,19 +110,19 @@ fun SignUpScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: Nav
 }
 
 private suspend fun signUp(email: String, password: String, auth: AuthManager, analytics: AnalyticsManager, context: Context, navigation: NavController) {
-    if(email.isNotEmpty() && password.isNotEmpty()) {
-        when(val result = auth.createUserWithEmailAndPassword(email, password)) {
+    if (email.isNotEmpty() && password.isNotEmpty()) {
+        when (val result = auth.createUserWithEmailAndPassword(email, password)) {
             is AuthRes.Success -> {
-                analytics.logButtonClicked(FirebaseAnalytics.Event.SIGN_UP)
+                analytics.logButtonClicked("SignUp Successful")
                 Toast.makeText(context, "Registro exitoso", Toast.LENGTH_LONG).show()
                 navigation.popBackStack()
             }
             is AuthRes.Error -> {
-                analytics.logButtonClicked("Error SignUp: ${result.errorMessage}")
+                analytics.logError("Error SignUp: ${result.errorMessage}")
                 Toast.makeText(context, "Error SignUp: ${result.errorMessage}", Toast.LENGTH_LONG).show()
             }
         }
     } else {
-        Toast.makeText(context, "Existen campos vacios", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Existen campos vacíos", Toast.LENGTH_SHORT).show()
     }
 }
