@@ -44,4 +44,8 @@ class FireStoreManager(context: Context) {
             awaitClose { subscription.remove() }
         }
     }
+
+    fun getNotesFlow(): Flow<List<Note>> = getNotes()
 }
+
+typealias FirestoreManager = FireStoreManager

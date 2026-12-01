@@ -14,8 +14,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.outlined.ExitToApp
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.outlined.ExitToApp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -53,20 +53,20 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.franlop.android_firebase.utils.FireStoreManager
 import com.franlop.android_firebase.R
 import com.franlop.android_firebase.ui.navigation.Routes
 import com.franlop.android_firebase.ui.screens.db.ContactsScreen
 import com.franlop.android_firebase.ui.screens.db.NotesScreen
 import com.franlop.android_firebase.utils.AnalyticsManager
 import com.franlop.android_firebase.utils.AuthManager
+import com.franlop.android_firebase.utils.FireStoreManager
 import com.franlop.android_firebase.utils.RealtimeManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavController) {
     analytics.logScreenView(screenName = Routes.Home.route)
-    val bottomNavController = rememberNavController()
+    val navController = rememberNavController()
 
     val user = auth.getCurrentUser()
 
@@ -123,7 +123,7 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (!user?.email.isNullOrEmpty()) user.email!! else "Anónimo",
+                                text = if (!user?.email.isNullOrEmpty()) "${user.email}" else "Anónimo",
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -135,16 +135,23 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                 actions = {
                     IconButton(
                         onClick = {
+                            throw RuntimeException("Error forzado desde HomeScreen")
+                        }
+                    ) {
+                        Icon(Icons.Default.Warning, contentDescription = "Forzar Error")
+                    }
+                    IconButton(
+                        onClick = {
                             showDialog = true
                         }
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.ExitToApp, contentDescription = "Cerrar sesión")
+                        Icon(Icons.Outlined.ExitToApp, contentDescription = "Cerrar sesión")
                     }
                 }
             )
         },
         bottomBar = {
-            BottomBar(navController = bottomNavController)
+            BottomBar(navController = navController)
         }
     ) { contentPadding ->
         Box(modifier = Modifier.padding(contentPadding)) {
@@ -154,7 +161,7 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                     showDialog = false
                 }, onDismiss = { showDialog = false })
             }
-            BottomNavGraph(navController = bottomNavController, context = context, authManager = auth)
+            BottomNavGraph(navController = navController, context = context, authManager = auth)
         }
     }
 }
@@ -194,7 +201,7 @@ fun BottomBar(navController: NavHostController) {
         screens.forEach { screen ->
             if (currentDestination != null) {
                 AddItem(
-                    screen = screen,
+                    screens = screen,
                     currentDestination = currentDestination,
                     navController = navController
                 )
@@ -204,20 +211,17 @@ fun BottomBar(navController: NavHostController) {
 }
 
 @Composable
-fun RowScope.AddItem(screen: BottomNavScreen, currentDestination: NavDestination, navController: NavHostController) {
+fun RowScope.AddItem(screens: BottomNavScreen, currentDestination: NavDestination, navController: NavHostController) {
     NavigationBarItem(
-        label = { Text(text = screen.title) },
-        icon = { Icon(imageVector = screen.icon, contentDescription = screen.title) },
-        selected = currentDestination.hierarchy.any {
-            it.route == screen.route
-        },
+        label = { Text(text = screens.title) },
+        icon = { Icon(imageVector = screens.icon, contentDescription = "Icons") },
+        selected = currentDestination.hierarchy?.any {
+            it.route == screens.route
+        } == true,
         onClick = {
-            navController.navigate(screen.route) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
-                }
+            navController.navigate(screens.route) {
+                popUpTo(navController.graph.id)
                 launchSingleTop = true
-                restoreState = true
             }
         }
     )
