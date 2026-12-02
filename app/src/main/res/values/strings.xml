@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">android_firebase</string>
-    <string name="default_web_client_id">default_web_client_id</string>
+    <string name="default_notification_channel_id" translate="false">fcm_default_channel</string>
 </resources>
